@@ -17,13 +17,41 @@ internal sealed record DemodStatus(
     int Uncorrected,   // TPIFTPERRCNT (0x00F4): Linux's UCB, 8 bits, never cleared
     int Corrected,     // TPCORREC (0x00F5)
     bool Mpeg,         // MPEGLOCK (0x30AA)
-    int CarrierOffsetRaw, // CARRFREQOFFSET (0x009C/0x009D), unscaled: Linux gives no scale
-    byte Lock80);      // 0x0080 itself: AGCLOCK DAGCLOCK SYSLOCK ... NEVERLOCK
+    int CarrierOffsetRaw, // CARRFREQOFFSET (0x009C/0x009D), signed: Linux gives no scale (measured: Lgdt3306a.CarrierHzPerCount)
+    byte Lock80)       // 0x0080 itself: AGCLOCK DAGCLOCK SYSLOCK ... NEVERLOCK
+{
+    /// <summary>The carrier's offset from where the tuner put it, in hertz (positive above), from
+    /// <see cref="CarrierOffsetRaw"/> at the measured scale; NaN without a signal or where the register folds.</summary>
+    internal double CarrierOffsetHz => Signal ? Lgdt3306a.CarrierHz(CarrierOffsetRaw) : double.NaN;
+}
 
 /// <summary>The LGDT3306A at 0x59 on the bridge's master 1, port 3.</summary>
 internal sealed class Lgdt3306a
 {
     internal const byte Address = 0x59;
+
+    /// <summary>
+    /// CARRFREQOFFSET's scale, which Linux does not give, MEASURED on the HVR-955Q (2026-12-06, RF 27 at -73 dBm, `--tune 27
+    /// --offset k --registers`): the Si2157 set k kHz off the channel for k = -50, -20, 0, +20, +50, the demodulator left
+    /// expecting it where it was, every point locked. The register fell 16.412 counts a kHz the tuner rose, a straight line
+    /// to half a count: 60.93 Hz a count, the carrier above where the tuner put it positive. At k = 0 it read +132 (+8.07 kHz):
+    /// the station's offset and the stick's crystal together, which nothing here can part.
+    /// </summary>
+    internal const double CarrierHzPerCount = 60.93;
+
+    /// <summary>
+    /// Where the register stops being the offset: at k = -100 and +100 kHz it read -3357 and +3623, each 5131 counts (312.6
+    /// kHz) from the straight line, the chip's acquisition having stepped and the register keeping only the remainder. Between
+    /// +-58 kHz it was the line; beyond 60 kHz it is not stated.
+    /// </summary>
+    internal const double CarrierFoldHz = 60e3;
+
+    internal static double CarrierHz(int raw)
+    {
+        double hz = raw * CarrierHzPerCount;
+        return Math.Abs(hz) <= CarrierFoldHz ? hz : double.NaN;
+    }
+
     private readonly Cx231xx _bridge;
     private bool _vsb = true;
 
@@ -135,7 +163,7 @@ internal sealed class Lgdt3306a
         _vsb = false;
     }
 
-    private void SoftReset()
+    internal void SoftReset()
     {
         Modify(0x0000, 0x7F);
         Thread.Sleep(20);

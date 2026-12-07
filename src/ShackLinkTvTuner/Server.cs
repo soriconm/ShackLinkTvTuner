@@ -261,12 +261,14 @@ internal sealed class Server : IDisposable
         {
             return s;
         }
-        DemodStatus d = _tuner.Demod.ReadStatus();
+        DemodStatus d = _tuner.Status(_log);
         s.RfDbm = _tuner.Tuner2157.Rssi();
         s.Signal = d.Signal;
         s.Sync = d.Sync;
         s.Lock = d.Lock;
         s.SnrDb = d.SnrDb;
+        s.CarrierOffsetHz = d.CarrierOffsetHz;
+        s.Reacquisitions = _tuner.Reacquisitions;
         s.PacketErrors = d.PacketErrors;
         s.Packets = Interlocked.Read(ref _packets);
         s.ErrorPackets = Interlocked.Read(ref _tei);

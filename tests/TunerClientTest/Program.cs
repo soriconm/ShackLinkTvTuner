@@ -25,6 +25,20 @@ var clock = Stopwatch.StartNew();
 using TunerSession s = TunerSession.Open();
 Say($"open in {clock.ElapsedMilliseconds} ms (sidecar pid {s.ProcessId}): {s.Info.Board}; {s.Info.Tuner}; {s.Info.Demodulator}; {s.Info.Bridge}");
 
+// LOCKTIMES=n: n tunes of the first channel from the one below it, each timed to the demodulator's lock (a probe of up to 10 s)
+if (Environment.GetEnvironmentVariable("LOCKTIMES") is { Length: > 0 } lt)
+{
+    int rfT = channels[0];
+    for (int i = 0; i < int.Parse(lt, CultureInfo.InvariantCulture); i++)
+    {
+        s.Probe(Centre(rfT - 1), TunerModulation.Vsb8, 100);
+        clock.Restart();
+        TunerStatus q = s.Probe(Centre(rfT), TunerModulation.Vsb8, 10000);
+        Say($"tune {i + 1}: {q.Words()} in {clock.ElapsedMilliseconds} ms");
+    }
+    return 0;
+}
+
 int locked = Environment.GetEnvironmentVariable("NOPROBE") is { Length: > 0 } np ? int.Parse(np, CultureInfo.InvariantCulture) : 0;
 foreach (int rf in locked != 0 ? Array.Empty<int>() : channels)
 {
@@ -46,7 +60,7 @@ long bytes = 0, frames = 0, afterRetune = -1, badSync = 0;
 long retuneAt = 0;
 s.Retuned += hz => { retuneAt = hz; afterRetune = 0; Say($"retuned to {hz / 1e6:0.000} MHz"); };
 s.Break += why => Say("break: " + why);
-s.Status += st => Say($"status: {st.Words()}, {st.Packets} packets, {st.ErrorPackets} flagged, {st.Breaks} breaks");
+s.Status += st => Say($"status: {st.Words()}, {st.Packets} packets, {st.ErrorPackets} flagged, {st.Breaks} breaks, carrier {st.CarrierOffsetHz / 1e3:+0.00;-0.00} kHz, {st.Reacquisitions} re-acquisitions");
 s.Packets += (b, off, n) =>
 {
     bytes += n;

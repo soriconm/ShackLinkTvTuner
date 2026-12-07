@@ -96,14 +96,38 @@ internal sealed class Tuner : IDisposable
     /// </summary>
     internal void Tune(long centreHz, bool vsb = true)
     {
-        if (centreHz == _currentHz && vsb == _currentVsb)
+        if (centreHz != _currentHz || vsb != _currentVsb)
         {
-            return;
+            _currentHz = -1;
+            Demod.Tune(vsb, () => Tuner2157.Tune(centreHz, vsb));
+            _currentHz = centreHz;
+            _currentVsb = vsb;
         }
-        _currentHz = -1;
-        Demod.Tune(vsb, () => Tuner2157.Tune(centreHz, vsb));
-        _currentHz = centreHz;
-        _currentVsb = vsb;
+        _reacquire.Tuned(_clock.ElapsedMilliseconds);
+    }
+
+    private readonly Reacquire _reacquire = new Reacquire();
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>Times since the tune the demodulator acquired again: its lock lost, or a soft reset (<see cref="Reacquire"/>).</summary>
+    internal long Reacquisitions => _reacquire.Count;
+
+    /// <summary>Soft resets <see cref="Reacquire"/> made since the tune.</summary>
+    internal int Resets => _reacquire.Resets;
+
+    /// <summary>Linux's read_status, then the demodulator soft-reset when <see cref="Reacquire"/> says so: every status read
+    /// a client sees goes through here. <paramref name="say"/> hears each reset.</summary>
+    internal DemodStatus Status(Action<string>? say = null)
+    {
+        DemodStatus d = Demod.ReadStatus();
+        if (_reacquire.After(d, _clock.ElapsedMilliseconds))
+        {
+            Demod.SoftReset();
+            _reacquire.ResetDone(_clock.ElapsedMilliseconds);
+            say?.Invoke($"no lock with a signal (sync {(d.Sync ? "yes" : "no")}, SNR {d.SnrDb:0.0} dB, TP errors {d.PacketErrors}): " +
+                $"the demodulator soft-reset, the {_reacquire.Resets} since the tune");
+        }
+        return d;
     }
 
     /// <summary>The transport stream started: bulk reads posted on 0x81, then the bridge's TS1 capture on.</summary>
