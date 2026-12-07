@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The executable: finds a supported tuner bound to WinUSB, brings its chips up, tunes, and hands its transport
+       stream and its demodulator's own figures to a client. Bring-up commands first (list, probe, tune). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ShackLinkTvTuner</AssemblyName>
+    <RootNamespace>ShackLinkTvTuner</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(TunerProtocolProject)" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,26 @@
+<Project>
+  <!-- ShackLinkTvTuner - USB TV tuners driven from user mode over WinUSB, for ShackLink, RF Bench Analyser and
+       DitDots SDR TV. Copyright (C) 2026 Sorin Marghitoiu. GPL-2.0-or-later (LICENSE): the chip drivers are ports
+       of the Linux kernel's cx231xx, lgdt3306a and si2157 drivers, which are GPL-2.0-or-later. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <Copyright>Copyright (C) 2026 Sorin Marghitoiu</Copyright>
+    <Product>ShackLinkTvTuner</Product>
+    <Version>0.1.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- The sibling checkout of ShackLink (C:\Dev\ShackLink): the protocol library (MIT) lives there, as
+         ShackLinkUsrp.Protocol does for ShackLinkUsrp. Override with -p:ShackLinkDir=... -->
+    <ShackLinkDir Condition="'$(ShackLinkDir)' == ''">$(MSBuildThisFileDirectory)..\ShackLink\</ShackLinkDir>
+    <TunerProtocolProject>$(ShackLinkDir)ShackLinkTvTuner.Protocol\ShackLinkTvTuner.Protocol.csproj</TunerProtocolProject>
+  </PropertyGroup>
+</Project>

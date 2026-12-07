@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The client library against the real sidecar and the real tuner: open, probe, tune and stream, as a program would. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(TunerProtocolProject)" />
+  </ItemGroup>
+</Project>
